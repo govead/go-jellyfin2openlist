@@ -42,6 +42,25 @@ var (
 	UnvalidCacheItemsUARegex = regexp.MustCompile(`(?i)(infuse)`)
 )
 
+// playbackInfoPayload 返回程序内部请求 PlaybackInfo 时使用的请求体
+//
+// PlaybackCommonPayload 是 Emby 格式的 DeviceProfile, Jellyfin 无法解析其中的字符串布尔值与枚举值,
+// 内部请求只需要 MediaSources 中的路径信息, 因此 Jellyfin 使用空请求体
+func playbackInfoPayload() string {
+	if config.C.Emby.IsJellyfin() {
+		return "{}"
+	}
+	return PlaybackCommonPayload
+}
+
+// playbackInfoContentType 返回程序内部请求 PlaybackInfo 时使用的 Content-Type, Jellyfin 只接受 JSON
+func playbackInfoContentType() string {
+	if config.C.Emby.IsJellyfin() {
+		return "application/json"
+	}
+	return "text/plain"
+}
+
 // TransferPlaybackInfo 代理 PlaybackInfo 接口, 防止客户端转码
 func TransferPlaybackInfo(c *gin.Context) {
 	// 1 解析资源信息
@@ -67,7 +86,21 @@ func TransferPlaybackInfo(c *gin.Context) {
 	// 2 请求 emby 源服务器的 PlaybackInfo 信息
 	c.Request.Header.Del("Accept-Encoding")
 	originRequestBody := c.Request.Body
-	c.Request.Body = io.NopCloser(bytes.NewBufferString(PlaybackCommonPayload))
+	if config.C.Emby.IsJellyfin() {
+		// 透传客户端自己的 DeviceProfile, 直链相关字段在响应中统一改写
+		bodyBytes, err := io.ReadAll(originRequestBody)
+		if checkErr(c, err) {
+			return
+		}
+		if len(bytes.TrimSpace(bodyBytes)) == 0 {
+			bodyBytes = []byte("{}")
+		}
+		c.Request.Header.Del("Content-Length")
+		c.Request.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+		originRequestBody = io.NopCloser(bytes.NewReader(bodyBytes))
+	} else {
+		c.Request.Body = io.NopCloser(bytes.NewBufferString(PlaybackCommonPayload))
+	}
 	res, respHeader := RawFetch(itemInfo.PlaybackInfoUri, c.Request.Method, c.Request.Header, c.Request.Body)
 	if res.Code != http.StatusOK {
 		checkErr(c, errors.New(res.Msg))
@@ -187,7 +220,7 @@ func handleSpecialPlayback(c *gin.Context, itemInfo ItemInfo) bool {
 
 	c.Request.Header.Del("Accept-Encoding")
 	originRequestBody := c.Request.Body
-	c.Request.Body = io.NopCloser(bytes.NewBufferString(PlaybackCommonPayload))
+	c.Request.Body = io.NopCloser(bytes.NewBufferString(playbackInfoPayload()))
 	res, _ := RawFetch(itemInfo.PlaybackInfoUri, c.Request.Method, c.Request.Header, c.Request.Body)
 	if res.Code != http.StatusOK {
 		return false
@@ -460,9 +493,9 @@ func fetchFullPlaybackInfo(itemInfo ItemInfo) (*jsons.Item, error) {
 	q.Del("MediaSourceId")
 	u.RawQuery = q.Encode()
 
-	reqBody := io.NopCloser(bytes.NewBufferString(PlaybackCommonPayload))
+	reqBody := io.NopCloser(bytes.NewBufferString(playbackInfoPayload()))
 	header := make(http.Header)
-	header.Set("Content-Type", "text/plain")
+	header.Set("Content-Type", playbackInfoContentType())
 	if itemInfo.ApiKeyType == Header {
 		header.Set(itemInfo.ApiKeyName, itemInfo.ApiKey)
 	}

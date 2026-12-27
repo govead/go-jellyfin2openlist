@@ -6,13 +6,16 @@ const (
 )
 
 const (
+	// Reg_ItemId 匹配 Emby 的数字 id 与 Jellyfin 的 32 位十六进制 id (含带连字符的 GUID 形式)
+	Reg_ItemId = `(\d+|[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`
+
 	Reg_Socket       = `(?i)^/.*(socket|embywebsocket)`
 	Reg_PlaybackInfo = `(?i)^/.*items/.*/playbackinfo\??`
 
 	Reg_PlayingStopped  = `(?i)^/.*sessions/playing/stopped`
 	Reg_PlayingProgress = `(?i)^/.*sessions/playing/progress`
 
-	Reg_UserItems                = `(?i)^/.*users/.*/items/\d+($|\?)`
+	Reg_UserItems                = `(?i)^/.*users/.*/items/` + Reg_ItemId + `($|\?)`
 	Reg_UserEpisodeItems         = `(?i)^/.*users/.*/items\?.*includeitemtypes=(episode|movie)`
 	Reg_UserItemsRandomResort    = `(?i)^/.*users/.*/items\?.*SortBy=Random`
 	Reg_UserItemsRandomWithLimit = `(?i)^/.*users/.*/items/with_limit\?.*SortBy=Random`
@@ -31,7 +34,7 @@ const (
 	Reg_ProxyTs       = `(?i)^/.*videos/proxy_ts\??`
 	Reg_ProxySubtitle = `(?i)^/.*videos/proxy_subtitle\??`
 
-	Reg_ItemDownload     = `(?i)^/.*items/\d+/download($|\?)`
+	Reg_ItemDownload     = `(?i)^/.*items/` + Reg_ItemId + `/download($|\?)`
 	Reg_ItemSyncDownload = `(?i)^/.*sync/jobitems/\d+/file($|\?)`
 
 	Reg_Images             = `(?i)^/.*images`

@@ -43,6 +43,9 @@ func getEmbyFileLocalPath(itemInfo ItemInfo) (string, error) {
 		// 如果是 query 格式的 api key, 则往请求头中补充信息
 		header = http.Header{HeaderFullAuthName: []string{"Token=" + itemInfo.ApiKey}}
 	}
+	if config.C.Emby.IsJellyfin() {
+		header = JellyfinAuthHeader(itemInfo.ApiKey)
+	}
 
 	innerRequest := func(method string) (*http.Response, error) {
 		resp, err := https.Request(method, config.C.Emby.Host+itemInfo.PlaybackInfoUri).Header(header).Do()
@@ -384,7 +387,7 @@ func detectSubtitleStreamsDeliveryUrl(source *jsons.Item, apiKey string) {
 		value.Put("DeliveryMethod", jsons.FromValue("External"))
 
 		subIndex, _ := value.Attr("Index").Int()
-		u, _ := url.Parse(fmt.Sprintf("/Videos/%s/%s/Subtitles/%d/0/Stream.vtt?api_key=%s", itemId, id, subIndex, apiKey))
+		u, _ := url.Parse(fmt.Sprintf("/Videos/%s/%s/Subtitles/%d/0/Stream.vtt?%s=%s", itemId, id, subIndex, ClientQueryApiKeyName(), apiKey))
 		value.Put("DeliveryUrl", jsons.FromValue(u.String()))
 		return nil
 	})
@@ -482,6 +485,13 @@ func getRequestMediaSourceId(c *gin.Context) string {
 		return q
 	}
 
+	// Jellyfin 客户端使用小写开头的 mediaSourceId 参数
+	for key, values := range c.Request.URL.Query() {
+		if strings.EqualFold(key, "MediaSourceId") && len(values) > 0 && strs.AllNotEmpty(values[0]) {
+			return values[0]
+		}
+	}
+
 	// 2 从请求体中获取
 	bodyBytes, err := io.ReadAll(c.Request.Body)
 	if err != nil {
@@ -559,9 +569,15 @@ func sendOpenStreamPlaybackInfoReqToOrigin(itemInfo ItemInfo) {
 	q.Set("IsPlayback", "true")
 	q.Set("AutoOpenLiveStream", "true")
 	originUrl.RawQuery = q.Encode()
+	var header http.Header
+	if config.C.Emby.IsJellyfin() {
+		header = JellyfinAuthHeader(itemInfo.ApiKey)
+		header.Set("Content-Type", playbackInfoContentType())
+	}
 	resp, err := https.
 		Post(originUrl.String()).
-		Body(io.NopCloser(bytes.NewBufferString(PlaybackCommonPayload))).
+		Header(header).
+		Body(io.NopCloser(bytes.NewBufferString(playbackInfoPayload()))).
 		Do()
 	if err != nil {
 		return

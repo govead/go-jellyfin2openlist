@@ -38,11 +38,16 @@ const (
 )
 
 const (
-	QueryApiKeyName    = "api_key"
-	QueryTokenName     = "X-Emby-Token"
-	HeaderAuthName     = "Authorization"
-	HeaderFullAuthName = "X-Emby-Authorization"
+	QueryApiKeyName             = "api_key"
+	QueryJellyfinApiKeyName     = "ApiKey"
+	QueryTokenName              = "X-Emby-Token"
+	HeaderAuthName              = "Authorization"
+	HeaderFullAuthName          = "X-Emby-Authorization"
+	HeaderMediaBrowserTokenName = "X-MediaBrowser-Token"
 )
+
+// JellyfinAuthUri Jellyfin 鉴权地址, 任意已登录用户及 API 密钥均可访问
+const JellyfinAuthUri = "/System/Info"
 
 const UnauthorizedResp = "Access token is invalid or expired."
 
@@ -107,6 +112,16 @@ func ApiKeyChecker() gin.HandlerFunc {
 			return
 		}
 
+		if config.C.Emby.IsJellyfin() {
+			if !validateJellyfinApiKey(apiKey) {
+				c.String(http.StatusUnauthorized, "鉴权失败")
+				c.Abort()
+				return
+			}
+			validApiKeys.Store(apiKey, struct{}{})
+			return
+		}
+
 		// 4 发出请求, 验证 api_key
 		u := config.C.Emby.Host + AuthUri
 		var header http.Header
@@ -142,8 +157,49 @@ func ApiKeyChecker() gin.HandlerFunc {
 	}
 }
 
+// JellyfinAuthHeader 构造 Jellyfin 推荐的鉴权请求头
+//
+// Jellyfin 12 默认禁用了 X-Emby-Token、X-Emby-Authorization、api_key 等旧式鉴权,
+// 仅 Authorization: MediaBrowser Token="..." 与 ApiKey 参数在所有版本中可用
+func JellyfinAuthHeader(apiKey string) http.Header {
+	header := make(http.Header)
+	header.Set(HeaderAuthName, `MediaBrowser Token="`+apiKey+`"`)
+	return header
+}
+
+// ClientQueryApiKeyName 返回写入客户端播放链接中的 api_key 参数名
+func ClientQueryApiKeyName() string {
+	if config.C.Emby.IsJellyfin() {
+		return QueryJellyfinApiKeyName
+	}
+	return QueryApiKeyName
+}
+
+// validateJellyfinApiKey 向 Jellyfin 校验 api_key, 只有源服务器明确返回成功时才视为有效
+func validateJellyfinApiKey(apiKey string) bool {
+	if strs.AnyEmpty(apiKey) {
+		return false
+	}
+	resp, err := https.Get(config.C.Emby.Host + JellyfinAuthUri).Header(JellyfinAuthHeader(apiKey)).Do()
+	if err != nil {
+		logs.Error("鉴权失败: %v", err)
+		return false
+	}
+	defer resp.Body.Close()
+	io.Copy(io.Discard, resp.Body)
+	if !https.IsSuccessCode(resp.StatusCode) {
+		logs.Warn("Jellyfin 拒绝了 api_key, status: %s", resp.Status)
+		return false
+	}
+	return true
+}
+
 // getApiKey 获取请求中的 api_key 信息
 func getApiKey(c *gin.Context) (keyType ApiKeyType, keyName string, apiKey string) {
+	if config.C.Emby.IsJellyfin() {
+		return getJellyfinApiKey(c)
+	}
+
 	if c == nil {
 		return Query, "", ""
 	}
@@ -195,4 +251,33 @@ func getApiKey(c *gin.Context) (keyType ApiKeyType, keyName string, apiKey strin
 	}
 
 	return
+}
+
+// getJellyfinApiKey 按 Jellyfin 服务端的优先级获取请求中的 api_key
+//
+// 统一以 ApiKey 参数的形式返回, 后续透传给 Jellyfin 时可兼容所有版本
+func getJellyfinApiKey(c *gin.Context) (ApiKeyType, string, string) {
+	if c == nil {
+		return Query, QueryJellyfinApiKeyName, ""
+	}
+
+	for _, name := range []string{HeaderAuthName, HeaderFullAuthName} {
+		if match := AuthorizationTokenExtractReg.FindStringSubmatch(c.GetHeader(name)); match != nil {
+			return Query, QueryJellyfinApiKeyName, match[1]
+		}
+	}
+
+	for _, name := range []string{QueryTokenName, HeaderMediaBrowserTokenName} {
+		if apiKey := c.GetHeader(name); strs.AllNotEmpty(apiKey) {
+			return Query, QueryJellyfinApiKeyName, apiKey
+		}
+	}
+
+	for _, name := range []string{QueryJellyfinApiKeyName, QueryApiKeyName} {
+		if apiKey := c.Query(name); strs.AllNotEmpty(apiKey) {
+			return Query, QueryJellyfinApiKeyName, apiKey
+		}
+	}
+
+	return Query, QueryJellyfinApiKeyName, ""
 }

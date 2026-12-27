@@ -9,3 +9,5 @@ openlist-local-tree
 /lib/
 dist
 **/node_modules/
+deploy/synology/.env
+deploy/synology/data/

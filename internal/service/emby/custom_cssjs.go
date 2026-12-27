@@ -222,6 +222,12 @@ doInject();`
 
 // ProxyIndexHtml 代理 index.html 注入自定义脚本样式文件
 func ProxyIndexHtml(c *gin.Context) {
+	// 自定义脚本与样式基于 Emby Web 编写, Jellyfin 不注入
+	if config.C.Emby.IsJellyfin() {
+		ProxyOrigin(c)
+		return
+	}
+
 	resp, err := https.ProxyRequest(c.Request, config.C.Emby.Host)
 	if checkErr(c, err) {
 		return

@@ -153,6 +153,30 @@
    >
    > 正式版可以直接使用现成的 Docker 镜像
 
+## 使用说明 Jellyfin
+
+群晖 amd64 + 115 + Amane 的一体化部署示例见 [deploy/synology](./deploy/synology/README.md)。
+
+在 `config.yml` 中将 `emby.server-type` 设为 `jellyfin`，`emby.host` 填写 Jellyfin 的访问地址，其余配置与 Emby 相同：
+
+```yaml
+emby:
+  host: http://192.168.0.109:8096
+  server-type: jellyfin
+```
+
+Jellyfin 模式下的差异：
+
+- 鉴权：按 Jellyfin 的优先级读取客户端 token（`Authorization` 请求头、`X-Emby-Token`、`X-MediaBrowser-Token`、`ApiKey`、`api_key`），统一以 `Authorization: MediaBrowser Token="..."` 和 `ApiKey` 参数透传给 Jellyfin，并通过 `/System/Info` 校验 token，兼容关闭旧式鉴权的 Jellyfin 12
+- 接口路径：不再使用 `/emby` 前缀
+- 媒体 id：识别 Jellyfin 的 32 位十六进制 id，下载策略 `emby.download-strategy` 对 Jellyfin 同样生效
+- 不注入 `custom-js`、`custom-css`，这两个目录中的脚本是为 Emby Web 编写的
+- 阿里云盘转码预览 (`video-preview`) 未在 Jellyfin 下测试，建议保持关闭
+
+已测试：nyanmisaka/jellyfin 10.10.7 + OpenList v4.2.10，Jellyfin Web 与多种鉴权方式的直接播放、下载请求均返回 307 到 OpenList 直链，Jellyfin Web 可正常播放。Jellyfin 服务端需要关闭转码或客户端使用直接播放，否则转码流仍会经过 Jellyfin。
+
+注意：直链由 OpenList 根据 `openlist.host` 与其后台的「站点地址」生成，客户端必须能访问到这个地址，不能填写只在 Docker 网络内可用的容器名。
+
 ## 使用 DockerCompose 部署安装
 
 ### 通过源码构建

@@ -1,0 +1,58 @@
+# 复制为 config.yml 后修改; 完整说明见仓库根目录 config-example.yml
+emby:
+  host: http://jellyfin:8096 # 同一 compose 网络内直接用服务名
+  server-type: jellyfin
+  # Jellyfin 容器内看到的 115 根目录 (CloudDrive2 挂载点 /CloudNAS 下的云盘目录名)
+  mount-path: /CloudNAS/115open
+  episodes-unplay-prior: true
+  resort-random-items: true
+  proxy-error-strategy: origin
+  images-quality: 100
+  images-original: true
+  strm:
+    path-map: []
+    internal-redirect-enable: false
+  download-strategy: direct
+  local-media-roots: []
+  custom-css-js:
+    debug-mode: false
+
+openlist:
+  # 必须是播放客户端能访问到的地址 (NAS 局域网 IP 或公网域名), 不能写容器名
+  # OpenList 后台 设置 > 站点 > 站点地址 也要填同一个地址
+  host: http://192.168.1.10:5244
+  token: openlist-xxxxx # OpenList 后台 设置 > 其他 > 令牌
+  local-tree-gen:
+    enable: false
+
+video-preview:
+  enable: false # 仅阿里云盘有效
+
+path:
+  # 左边: 去掉 mount-path 之后的 Jellyfin 路径; 右边: OpenList 中的真实路径
+  # 例: Jellyfin 路径 /CloudNAS/115open/AV/ABC-123/ABC-123.mp4
+  #     OpenList 115 存储挂载在 /115, 文件位于 /115/AV/ABC-123/ABC-123.mp4
+  emby2openlist:
+    - /AV:/115/AV
+
+cache:
+  enable: true
+  expired: 1d
+
+ssl:
+  enable: false
+  single-port: false
+  key: testssl.cn.key
+  crt: testssl.cn.crt
+
+log:
+  disable-color: true
+
+ge2o:
+  api-secret: change-me
+  web:
+    disable: false
+    disable-emby-btn: true
+  trusted-proxies:
+    - 127.0.0.0/8
+    - 172.16.0.0/12

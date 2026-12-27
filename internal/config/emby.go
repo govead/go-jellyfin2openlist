@@ -27,6 +27,19 @@ const (
 	DlStrategy403    DlStrategy = "403"    // 拒绝响应
 )
 
+// ServerType 媒体服务器类型
+type ServerType string
+
+const (
+	ServerTypeEmby     ServerType = "emby"     // Emby
+	ServerTypeJellyfin ServerType = "jellyfin" // Jellyfin
+)
+
+// validServerType 用于校验用户配置的服务器类型是否合法
+var validServerType = map[ServerType]struct{}{
+	ServerTypeEmby: {}, ServerTypeJellyfin: {},
+}
+
 // validPeStrategy 用于校验用户配置的策略是否合法
 var validPeStrategy = map[PeStrategy]struct{}{
 	PeStrategyOrigin: {}, PeStrategyReject: {},
@@ -41,6 +54,8 @@ var validDlStrategy = map[DlStrategy]struct{}{
 type Emby struct {
 	// Emby 源服务器地址
 	Host string `yaml:"host"`
+	// ServerType 媒体服务器类型, 可选 emby / jellyfin, 默认 emby
+	ServerType ServerType `yaml:"server-type"`
 	// rclone 或者 cd 的挂载目录
 	MountPath string `yaml:"mount-path"`
 	// EpisodesUnplayPrior 在获取剧集列表时是否将未播资源优先展示
@@ -67,6 +82,15 @@ func (e *Emby) Init() error {
 	if strs.AnyEmpty(e.Host) {
 		return errors.New("emby.host 配置不能为空")
 	}
+
+	e.ServerType = ServerType(strings.ToLower(strings.TrimSpace(string(e.ServerType))))
+	if e.ServerType == "" {
+		e.ServerType = ServerTypeEmby
+	}
+	if _, ok := validServerType[e.ServerType]; !ok {
+		return fmt.Errorf("emby.server-type 配置错误, 有效值: %v", maps.Keys(validServerType))
+	}
+
 	if strs.AnyEmpty(string(e.ProxyErrorStrategy)) {
 		// 失败默认回源
 		e.ProxyErrorStrategy = PeStrategyOrigin
@@ -109,6 +133,21 @@ func (e *Emby) Init() error {
 	}
 
 	return nil
+}
+
+// IsJellyfin 判断源服务器是否为 Jellyfin
+func (e *Emby) IsJellyfin() bool {
+	return e.ServerType == ServerTypeJellyfin
+}
+
+// ApiPrefix 返回调用源服务器接口时使用的路径前缀
+//
+// Jellyfin 12 移除了 /emby 兼容前缀, 无前缀的路径在所有 Jellyfin 版本中均可用
+func (e *Emby) ApiPrefix() string {
+	if e.IsJellyfin() {
+		return ""
+	}
+	return "/emby"
 }
 
 // IsLocalMediaPath 判断路径是否为本地媒体路径
