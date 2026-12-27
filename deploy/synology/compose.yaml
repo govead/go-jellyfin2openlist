@@ -1,7 +1,7 @@
 # 群晖 (amd64) 一体化部署: CloudDrive2 + Amane + Jellyfin + OpenList + go-emby2openlist
 #
 # 前置条件 (详见同目录 README.md):
-#   1. 把整个仓库 clone 到 NAS, 例如 /volume1/docker/go-emby2openlist-jellyfin
+#   1. 把整个仓库 clone 到 NAS, 例如 /volume1/docker/go-jellyfin2openlist
 #   2. 复制 .env.example 为 .env, 复制 config.example.yml 为 config.yml, 按实际情况修改
 #   3. 控制面板 > 任务计划 新增开机任务 (root): mount --make-shared /volume1
 #   4. 创建挂载目录: mkdir -p /volume1/CloudNAS

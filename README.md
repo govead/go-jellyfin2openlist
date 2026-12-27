@@ -2,20 +2,27 @@
   <img height="150px" src="./assets/logo.png"></img>
 </div>
 
-<h1 align="center">go-emby2openlist</h1>
+<h1 align="center">go-jellyfin2openlist</h1>
 
 <div align="center">
-  <a href="https://github.com/AmbitiousJun/go-emby2openlist/tree/v2.9.0"><img src="https://img.shields.io/github/v/tag/AmbitiousJun/go-emby2openlist"></img></a>
-  <a href="https://hub.docker.com/r/ambitiousjun/go-emby2openlist/tags"><img src="https://img.shields.io/docker/image-size/ambitiousjun/go-emby2openlist/v2.9.0"></img></a>
-  <a href="https://hub.docker.com/r/ambitiousjun/go-emby2openlist/tags"><img src="https://img.shields.io/docker/pulls/ambitiousjun/go-emby2openlist"></img></a>
-  <a href="https://github.com/AmbitiousJun/go-emby2openlist/releases/latest"><img src="https://img.shields.io/github/downloads/AmbitiousJun/go-emby2openlist/total"></img></a>
-  <img src="https://img.shields.io/github/stars/AmbitiousJun/go-emby2openlist"></img>
-  <img src="https://img.shields.io/github/license/AmbitiousJun/go-emby2openlist"></img>
+  <a href="https://github.com/AmbitiousJun/go-emby2openlist/tree/v2.9.0"><img src="https://img.shields.io/badge/upstream-go--emby2openlist%20v2.9.0-blue"></img></a>
+  <img src="https://img.shields.io/github/stars/chenyujie95/go-jellyfin2openlist"></img>
+  <img src="https://img.shields.io/github/license/chenyujie95/go-jellyfin2openlist"></img>
 </div>
 
 <div align="center">
-  Go 语言编写的 Emby + OpenList 网盘直链反向代理服务，深度适配阿里云盘转码播放。
+  Go 语言编写的 Emby / Jellyfin + OpenList 网盘直链反向代理服务，fork 自 <a href="https://github.com/AmbitiousJun/go-emby2openlist">AmbitiousJun/go-emby2openlist</a>。
 </div>
+
+## 本 fork 的改动
+
+基于上游 `v2.9.0`，主要改动：
+
+- 新增 Jellyfin 支持，配置 `emby.server-type: jellyfin` 即可启用，详见[使用说明 Jellyfin](#使用说明-jellyfin)
+- 新增群晖 amd64 一体化部署示例：CloudDrive2 挂载 115，Amane 刮削并把 NFO 写回 115，Jellyfin 读取本地元数据，播放时 302 到 115 直链，详见 [deploy/synology](./deploy/synology/README.md)
+- Emby 模式行为与上游保持一致
+
+上游官方 Docker 镜像 `ambitiousjun/go-emby2openlist` 不包含以上改动，使用 Jellyfin 时请[通过源码构建](#通过源码构建)。
 
 ## 小白必看
 
@@ -184,9 +191,11 @@ Jellyfin 模式下的差异：
 1. 获取代码
 
 ```shell
-git clone --branch v2.9.0 --depth 1 https://github.tbedu.top/https://github.com/AmbitiousJun/go-emby2openlist
-cd go-emby2openlist
+git clone --depth 1 https://github.com/chenyujie95/go-jellyfin2openlist.git
+cd go-jellyfin2openlist
 ```
+
+> 国内服务器拉取较慢时，可在地址前加 GitHub 加速前缀
 
 2. 拷贝配置
 
@@ -230,15 +239,6 @@ docker-compose restart
 ```shell
 # 获取到最新代码后, 可以检查一下 config-example.yml 是否有新增配置
 # 及时同步自己的 config.yml 才能用上新功能
-
-# 更新到正式版
-docker-compose down
-git fetch --tag
-git checkout <版本号>
-git pull
-docker-compose up -d --build
-
-# 更新到测试版 (仅尝鲜, 不稳定)
 docker-compose down
 git checkout main
 git pull origin main
@@ -253,11 +253,13 @@ docker image prune -f
 
 ### 使用现有镜像
 
+> 上游镜像不支持 Jellyfin，仅适用于 Emby。Jellyfin 用户请使用[通过源码构建](#通过源码构建)或 [deploy/synology](./deploy/synology/README.md)
+
 1. 准备配置
 
 > 示例配置为完整版配置，首次部署可以参照[核心配置](https://github.com/AmbitiousJun/go-emby2openlist/issues/108#issuecomment-2928599051)优先跑通程序，再按需补充其他配置
 
-参考[示例配置](https://github.com/AmbitiousJun/go-emby2openlist/blob/v2.9.0/config-example.yml)，配置好自己的服务器信息，保存并命名为 `config.yml`
+参考[示例配置](./config-example.yml)，配置好自己的服务器信息，保存并命名为 `config.yml`
 
 2. 创建 docker-compose 文件
 
@@ -491,11 +493,15 @@ HTTP 状态码固定为 `200`，通过 body 判断结果。
 }
 ```
 
-## 请我喝杯 9.9💰 的 Luckin Coffee☕️
+## 支持原作者
+
+以下赞赏码与 Star 统计属于上游项目 [AmbitiousJun/go-emby2openlist](https://github.com/AmbitiousJun/go-emby2openlist)。
+
+### 请原作者喝杯 9.9💰 的 Luckin Coffee☕️
 
 <img height="500px" src="assets/2024-11-05-09-57-45.jpg"></img>
 
-## Star History
+### Star History
 
 <a href="https://www.star-history.com/?type=date&repos=AmbitiousJun%2Fgo-emby2openlist">
  <picture>

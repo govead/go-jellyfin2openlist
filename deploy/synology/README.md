@@ -14,8 +14,8 @@
 
 ```sh
 cd /volume1/docker
-git clone -b feat/jellyfin-support <你的仓库地址> go-emby2openlist-jellyfin
-cd go-emby2openlist-jellyfin/deploy/synology
+git clone https://github.com/chenyujie95/go-jellyfin2openlist.git
+cd go-jellyfin2openlist/deploy/synology
 cp .env.example .env
 cp config.example.yml config.yml
 mkdir -p /volume1/CloudNAS
